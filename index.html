@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Save the Date — Alex &amp; Alphani</title>
+  <meta name="description" content="Save the Date for Alex &amp; Alphani — scroll into the water for our wedding details." />
+  <meta name="theme-color" content="#10120d" />
+  <meta name="color-scheme" content="dark" />
+
+  <!-- Open Graph / Social Sharing -->
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Save the Date — Alex &amp; Alphani" />
+  <meta property="og:description" content="Scroll into the water for our wedding details." />
+  <meta property="og:image" content="./reflecting_picture.jpg" />
+
+  <!-- Preload opening reflection photo for instant first render -->
+  <link rel="preload" as="image" href="./reflecting_picture.jpg" fetchpriority="high" />
+
+  <!-- Editorial serif + clean geometric sans with instant fallback swap -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap"
+    rel="stylesheet"
+  />
+
+  <link rel="stylesheet" href="./styles.css?v=42" />
+</head>
+<body>
+  <!-- Fixed full-viewport GPU/Canvas, Ayung River Horizontal Pan & Video Stage -->
+  <div id="ocean-stage" class="ocean-stage" aria-hidden="true">
+    <!-- Layer 1: Opening reflection photo with live water ripple shader -->
+    <canvas id="hero-canvas" class="stage-canvas"></canvas>
+
+    <!-- Layer 2: Multiplane Vector Ayung River Canyon (7 crisp SVG parallax layers + river FX) -->
+    <section id="ayung-horizontal" class="ayung-stage" aria-hidden="true"></section>
+
+    <!-- Layer 3: Terminal Bali beach sunset video -->
+    <video
+      id="beach-video"
+      class="stage-video"
+      muted
+      loop
+      playsinline
+      webkit-playsinline
+      preload="auto"
+      aria-hidden="true"
+    ></video>
+    <div id="video-scrim" class="video-scrim"></div>
+
+    <!-- Layer 4: Multi-plane 2D animation canvas (parallax palms/bamboo/trees, rapids foam, ripples, floating foliage) -->
+    <canvas id="ocean-canvas" class="stage-canvas"></canvas>
+    <div class="stage-vignette"></div>
+  </div>
+
+  <!-- Fixed non-blocking story overlays driven by scroll progress -->
+  <header id="hero-overlay" class="hero-overlay" aria-label="Save the Date introduction">
+    <div class="hero-bottom-cue">
+      <p class="hero-title">save the date!</p>
+      <a href="#details" class="scroll-cue" id="scroll-cue" aria-label="Scroll down to wedding details">
+        <span class="scroll-cue-label">Scroll</span>
+        <svg
+          class="scroll-cue-caret"
+          viewBox="0 0 24 24"
+          width="18"
+          height="18"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.6"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <polyline points="6 9 12 15 18 9"></polyline>
+        </svg>
+      </a>
+    </div>
+  </header>
+
+  <!-- Background soundtrack playing smoothly throughout the journey -->
+  <audio id="bg-music" loop preload="auto" aria-hidden="true"></audio>
+
+  <!-- Fixed top-right vinyl record music widget (stays visible the entire journey) -->
+  <button type="button" id="audio-toggle" class="music-widget is-visible" aria-label="Click to play cigarettes of ours and ocean waves" aria-pressed="false">
+    <span class="vinyl-disc" aria-hidden="true">
+      <img src="./cigarettes%20of%20ours%20cover.jpeg" alt="" class="vinyl-cover" />
+      <span class="vinyl-spindle"></span>
+      <span class="vinyl-play-overlay">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true">
+          <polygon points="7 4 20 12 7 20 7 4"></polygon>
+        </svg>
+      </span>
+    </span>
+    <span class="music-meta">
+      <span class="music-title">cigarettes of ours</span>
+      <span class="music-artist">ardhito pramono</span>
+      <span class="music-cta" id="music-cta">click to play ♪</span>
+    </span>
+  </button>
+
+  <!-- Scrollable Document Flow -->
+  <main id="main-content">
+    <!-- Scroll choreography runway (reflection -> river current -> video/shallows -> deep water) -->
+    <div id="dive-track" class="dive-track" aria-hidden="true"></div>
+
+    <!-- Calm Deep Ocean: Details Reveal -->
+    <section id="details" class="deep-ocean" aria-labelledby="details-heading">
+      <div class="deep-ocean-inner">
+
+        <!-- 1. Save the Date Hero Reveal -->
+        <div class="reveal-block details-header" data-reveal>
+          <p class="section-eyebrow">Save the Date</p>
+          <h1 id="details-heading" class="couple-names">
+            <span class="couple-possessive">
+              <span data-bind="partnerOne">Alex</span>
+              <span class="couple-amp" data-bind="ampersand">&amp;</span>
+              <span><span data-bind="partnerTwo">Alphani</span>’s</span>
+            </span>
+            <span class="wedding-display">wedding</span>
+          </h1>
+
+          <div class="sea-divider" aria-hidden="true">
+            <span class="sea-divider-line sea-divider-line-left">
+              <canvas id="sleeping-cat-canvas" class="sleeping-cat" width="168" height="104"></canvas>
+            </span>
+            <span class="sea-divider-gem"></span>
+            <span class="sea-divider-line"></span>
+          </div>
+
+          <div class="event-meta">
+            <p class="event-date" data-bind="dateDisplay">12th of August, 2028</p>
+            <p class="event-time" data-bind="dayAndTimeDisplay">Saturday · Sunset Ceremony</p>
+            <p class="event-location">
+              <a
+                class="event-location-link"
+                href="https://www.thesurga.com/villas/surga-estate"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-bind="locationTitle"
+              >the Surga Estate</a>
+            </p>
+            <p class="event-venue" data-bind="locationSubtitle">Uluwatu, Bali, Indonesia</p>
+            <p class="event-formal-note" data-bind="formalNote">Formal invitation &amp; travel itinerary to follow.</p>
+          </div>
+        </div>
+
+        <!-- 2. Live Countdown & Add to Calendar -->
+        <div class="reveal-block glass-card countdown-card" data-reveal>
+          <p class="card-label" id="countdown-label">Counting down to the shore</p>
+
+          <div class="countdown-grid" id="countdown-grid" role="timer" aria-live="off" aria-labelledby="countdown-label">
+            <div class="countdown-unit">
+              <span class="countdown-value" id="cd-days">000</span>
+              <span class="countdown-caption">Days</span>
+            </div>
+            <span class="countdown-sep" aria-hidden="true">:</span>
+            <div class="countdown-unit">
+              <span class="countdown-value" id="cd-hours">00</span>
+              <span class="countdown-caption">Hours</span>
+            </div>
+            <span class="countdown-sep" aria-hidden="true">:</span>
+            <div class="countdown-unit">
+              <span class="countdown-value" id="cd-minutes">00</span>
+              <span class="countdown-caption">Minutes</span>
+            </div>
+            <span class="countdown-sep" aria-hidden="true">:</span>
+            <div class="countdown-unit">
+              <span class="countdown-value" id="cd-seconds">00</span>
+              <span class="countdown-caption">Seconds</span>
+            </div>
+          </div>
+
+          <p class="countdown-complete" id="countdown-complete" hidden></p>
+
+          <div class="calendar-actions">
+            <button type="button" id="download-ics-btn" class="btn-primary">
+              <svg class="btn-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="18" rx="2.5"></rect>
+                <line x1="16" y1="2" x2="16" y2="6"></line>
+                <line x1="8" y1="2" x2="8" y2="6"></line>
+                <line x1="3" y1="10" x2="21" y2="10"></line>
+                <path d="M12 14v4m-2-2h4"></path>
+              </svg>
+              <span>Add to Calendar (.ics)</span>
+            </button>
+            <p class="calendar-hint" id="calendar-feedback" aria-live="polite">
+              Works with Apple Calendar, Google Calendar &amp; Outlook
+            </p>
+          </div>
+        </div>
+
+        <!-- 3. Embedded Google Form Quiz -->
+        <div class="reveal-block glass-card quiz-card" data-reveal>
+          <div class="quiz-embed-wrap">
+            <iframe
+              class="quiz-embed-frame"
+              src="https://docs.google.com/forms/d/e/1FAIpQLSebSvKI4amS7JxRXMShi72b_us_bnh9qlfl6R1l9ZIfxKRMDQ/viewform?embedded=true"
+              title="Alex &amp; Alphani Wedding Form"
+              width="640"
+              height="996"
+              frameborder="0"
+              marginheight="0"
+              marginwidth="0"
+              allowtransparency="true"
+              loading="lazy"
+            >Loading…</iframe>
+          </div>
+          <p class="quiz-fallback-link">
+            <a
+              href="https://docs.google.com/forms/d/e/1FAIpQLSebSvKI4amS7JxRXMShi72b_us_bnh9qlfl6R1l9ZIfxKRMDQ/viewform?usp=header"
+              target="_blank"
+              rel="noopener noreferrer"
+            >Open form in a new tab ↗</a>
+          </p>
+        </div>
+
+        <!-- 4. Footer & Surface Button -->
+        <footer class="deep-footer reveal-block" data-reveal>
+          <p class="footer-monogram" data-bind="monogram">A &amp; A</p>
+          <button type="button" id="surface-btn" class="surface-btn">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 19V5m0 0l-6 6m6-6l6 6"></path>
+            </svg>
+            <span>Return to surface</span>
+          </button>
+        </footer>
+
+      </div>
+    </section>
+  </main>
+
+  <script src="./config.js?v=42"></script>
+  <script src="./ayung-scene.js?v=42"></script>
+  <script src="./ocean.js?v=42"></script>
+  <script src="./app.js?v=42"></script>
+</body>
+</html>
