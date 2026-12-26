@@ -708,6 +708,33 @@
     ctx.stroke();
 
     ctx.restore();
+
+    // Wire click/tap on the sleeping cat to play ./meow.mp3 + happy purr-wiggle!
+    const catBtn = document.getElementById("sleeping-cat-btn");
+    if (catBtn) {
+      const meowAudio = new Audio("./meow.mp3");
+      meowAudio.preload = "auto";
+      meowAudio.volume = 0.85;
+      let clearTimer = null;
+
+      catBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        try {
+          meowAudio.currentTime = 0;
+          const p = meowAudio.play();
+          if (p && typeof p.catch === "function") p.catch(() => {});
+        } catch (_err) {}
+
+        // Restart wiggle + floating "meow~" animation cleanly on every tap
+        catBtn.classList.remove("is-meowing");
+        void catBtn.offsetWidth;
+        catBtn.classList.add("is-meowing");
+        if (clearTimer) clearTimeout(clearTimer);
+        clearTimer = setTimeout(() => {
+          catBtn.classList.remove("is-meowing");
+        }, 1200);
+      });
+    }
   }
 
   /* =========================================================================

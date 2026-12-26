@@ -303,8 +303,11 @@
           float flankMask;
           mapPhotoUv(vec2(clamp(photoX, 0.0, 1.0), photoY), imgUv, flankMask);
 
+          // Smooth feathered vertical fade-out across lower ~41% so the photo reaches
+          // exact 0.0 alpha WELL before photoY = 1.0 (zero hard horizontal edge!)
           float horizMask = (1.0 - smoothstep(1.0, 1.16, photoX)) * smoothstep(-0.16, 0.0, photoX);
-          float bottomAlpha = (1.0 - smoothstep(0.58, 0.985, photoY)) * horizMask;
+          float rawFade = 1.0 - smoothstep(0.56, 0.97, photoY);
+          float bottomAlpha = (rawFade * rawFade) * horizMask;
 
           if (imgUv.y <= uWaterLine) {
             vec3 crisp = texture2D(uTexture, clamp(imgUv, 0.001, 0.999)).rgb;
@@ -315,7 +318,9 @@
                  crisp) * 0.3333;
               crisp = mix(crisp, mix(blurSide * 0.25, pondDark, 0.78), flankMask * 0.96);
             }
-            gl_FragColor = vec4(crisp, bottomAlpha * uOpacity);
+            float a = bottomAlpha * uOpacity;
+            // Premultiply RGB by alpha for WebGL's default premultipliedAlpha compositor!
+            gl_FragColor = vec4(crisp * a, a);
             return;
           }
 
@@ -357,7 +362,14 @@
           float glint = (crest * crest * crest) * 0.022 * shoreFeather * uIntensity;
           photoCol += vec3(0.56, 0.68, 0.62) * glint;
 
-          gl_FragColor = vec4(photoCol, bottomAlpha * uOpacity);
+          // Gently color-match the lower dissolving pond water toward the 2D river's dark teal base (#112223)
+          vec3 riverTeal = vec3(0.0667, 0.1333, 0.1373);
+          float tealBlend = smoothstep(0.64, 0.96, photoY) * 0.55;
+          photoCol = mix(photoCol, riverTeal, tealBlend);
+
+          float finalAlpha = bottomAlpha * uOpacity;
+          // Premultiply RGB by alpha so WebGL composites smoothly to 0.0 with ZERO bright additive cutoff!
+          gl_FragColor = vec4(photoCol * finalAlpha, finalAlpha);
         }
       `;
 
@@ -588,10 +600,10 @@
       }
 
       sctx.globalCompositeOperation = "destination-in";
-      const fadeGrad = sctx.createLinearGradient(0, ch * 0.58, 0, ch * 0.985);
+      const fadeGrad = sctx.createLinearGradient(0, ch * 0.56, 0, ch * 0.97);
       fadeGrad.addColorStop(0, "rgba(255, 255, 255, 1)");
-      fadeGrad.addColorStop(0.45, "rgba(255, 255, 255, 0.62)");
-      fadeGrad.addColorStop(0.82, "rgba(255, 255, 255, 0.16)");
+      fadeGrad.addColorStop(0.38, "rgba(255, 255, 255, 0.66)");
+      fadeGrad.addColorStop(0.72, "rgba(255, 255, 255, 0.22)");
       fadeGrad.addColorStop(1, "rgba(255, 255, 255, 0)");
       sctx.fillStyle = fadeGrad;
       sctx.fillRect(0, 0, cw, ch);
@@ -745,9 +757,9 @@
         speed: 0.0062,
         bobPhase: 1.2,
         members: [
-          { du:  0.000, dLat:  0.00, scale: 0.94, isMama: true,  phase: 0.0 },
-          { du: -0.015, dLat: -0.08, scale: 0.52, isMama: false, phase: 1.0 },
-          { du: -0.024, dLat:  0.07, scale: 0.48, isMama: false, phase: 2.1 },
+          { du:  0.000, dLat:  0.00, scale: 1.60, isMama: true,  phase: 0.0 },
+          { du: -0.020, dLat: -0.09, scale: 0.88, isMama: false, phase: 1.0 },
+          { du: -0.033, dLat:  0.08, scale: 0.82, isMama: false, phase: 2.1 },
         ],
       };
 
@@ -760,12 +772,22 @@
         speed: 0.0066,
         bobPhase: 0.0,
         members: [
-          { du:  0.000, dLat:  0.00, scale: 1.00, isMama: true,  phase: 0.0 },
-          { du: -0.015, dLat:  0.09, scale: 0.54, isMama: false, phase: 0.9 },
-          { du: -0.023, dLat: -0.07, scale: 0.50, isMama: false, phase: 1.8 },
-          { du: -0.032, dLat:  0.05, scale: 0.52, isMama: false, phase: 2.7 },
-          { du: -0.041, dLat: -0.04, scale: 0.48, isMama: false, phase: 3.5 },
+          { du:  0.000, dLat:  0.00, scale: 1.70, isMama: true,  phase: 0.0 },
+          { du: -0.020, dLat:  0.10, scale: 0.92, isMama: false, phase: 0.9 },
+          { du: -0.031, dLat: -0.08, scale: 0.85, isMama: false, phase: 1.8 },
+          { du: -0.043, dLat:  0.06, scale: 0.88, isMama: false, phase: 2.7 },
+          { du: -0.055, dLat: -0.05, scale: 0.82, isMama: false, phase: 3.5 },
         ],
+      };
+
+      // Alex & Alphani's cat blissfully floating on her back near the end of the river!
+      this.floatingCat = {
+        u: 0.79,
+        lat: 0.12,
+        speed: 0.0058,
+        bobPhase: 0.8,
+        rockPhase: 1.5,
+        ripplePhase: 0.25,
       };
     }
 
@@ -794,7 +816,7 @@
       this.stageEl.style.transform = `translate3d(0, ${verticalOffsetPx.toFixed(2)}px, 0)`;
 
       if (verticalOffsetPx > 1.5) {
-        const featherPct = clamp((verticalOffsetPx / this.viewH) * 14, 3, 12);
+        const featherPct = clamp((verticalOffsetPx / this.viewH) * 22, 6, 18);
         const mask = `linear-gradient(to bottom, transparent 0%, black ${featherPct.toFixed(1)}%, black 100%)`;
         this.stageEl.style.webkitMaskImage = mask;
         this.stageEl.style.maskImage = mask;
@@ -841,6 +863,7 @@
           this._drawDuckSchool(ctx, this.startDuckSchool, dt, riverCamX, riverCamX + visWorldW);
           this._drawFloatingSuitcase(ctx, dt, riverCamX, riverCamX + visWorldW);
           this._drawDuckSchool(ctx, this.duckSchool, dt, riverCamX, riverCamX + visWorldW);
+          this._drawFloatingCat(ctx, dt, riverCamX, riverCamX + visWorldW);
           ctx.restore();
         }
       }
@@ -855,7 +878,9 @@
       const captions = [
         {
           // 1. Onset of the turn — bottom riverbank right beside the riverbank suitcase
-          lines: ["save up some PTO days..."],
+          lines: isCompact
+            ? ["prepare for a week", "of adventure!"]
+            : ["prepare for a week of adventure!"],
           worldX: 1160,
           worldY: Y0 + 862,
           factor: 1.08,
@@ -1132,10 +1157,10 @@
         s.ripplePhase = (s.ripplePhase + 0.28 * dt) % 1;
       }
 
-      const safePt = ayungSafeRiverPos(clamp(s.u, 0, 1), s.lat, 44);
+      const safePt = ayungSafeRiverPos(clamp(s.u, 0, 1), s.lat, 50);
       const x = safePt.x;
       const y = safePt.y + Math.sin(s.bobPhase) * 2.8;
-      if (x < visMinX - 110 || x > visMaxX + 110) return;
+      if (x < visMinX - 160 || x > visMaxX + 160) return;
 
       const fade = smoothstep(0.24, 0.28, s.u) * (1 - smoothstep(0.50, 0.54, s.u));
       if (fade <= 0.01) return;
@@ -1146,6 +1171,7 @@
 
       ctx.save();
       ctx.translate(x, y);
+      ctx.scale(1.31, 1.31);
       ctx.globalAlpha = fade;
 
       // Expanding water ripple rings around the floating suitcase
@@ -1249,7 +1275,7 @@
         const m = school.members[i];
         const mu = clamp(school.u + m.du, 0, 1);
         const lat = school.lat + m.dLat;
-        const pad = m.isMama ? 30 : 24;
+        const pad = m.isMama ? 40 : 30;
 
         // Smooth obstacle-avoiding trajectory + tangent angle so ducks visibly steer around boulders!
         const currPos = ayungSafeRiverPos(mu, lat, pad);
@@ -1348,6 +1374,249 @@
 
         ctx.restore();
       }
+    }
+
+    // Alex & Alphani's tabby/torbie cat blissfully back-floating starfish-style near the end of the river!
+    _drawFloatingCat(ctx, dt, visMinX, visMaxX) {
+      const cat = this.floatingCat;
+      if (!cat) return;
+
+      if (!this.reducedMotion) {
+        cat.u += cat.speed * dt;
+        // Drift lazily through the wide sunset-lit end of the river (u: 0.70 -> 0.96)
+        if (cat.u > 0.96) cat.u = 0.70;
+        cat.bobPhase += 0.92 * dt;
+        cat.rockPhase += 0.55 * dt;
+        cat.ripplePhase = (cat.ripplePhase + 0.22 * dt) % 1;
+      }
+
+      const safePt = ayungSafeRiverPos(clamp(cat.u, 0, 1), cat.lat, 48);
+      const x = safePt.x;
+      const y = safePt.y + Math.sin(cat.bobPhase) * 2.8;
+      if (x < visMinX - 150 || x > visMaxX + 150) return;
+
+      const fade = smoothstep(0.70, 0.74, cat.u) * (1 - smoothstep(0.92, 0.96, cat.u));
+      if (fade <= 0.01) return;
+
+      const rot = 0.36 + Math.sin(cat.rockPhase) * 0.08;
+
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.globalAlpha = fade;
+
+      // Soft concentric floating ripples radiating around her
+      for (let k = 0; k < 2; k++) {
+        const rp = (cat.ripplePhase + k * 0.5) % 1;
+        const rx = 38 + rp * 54;
+        const ry = rx * 0.42;
+        const ra = Math.sin(rp * Math.PI) * 0.26;
+        ctx.strokeStyle = `rgba(176, 214, 208, ${ra})`;
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.ellipse(0, 6, rx, ry, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Soft submerged underwater shadow matching her starfish silhouette
+      ctx.fillStyle = "rgba(6, 16, 20, 0.36)";
+      ctx.beginPath();
+      ctx.ellipse(-2, 11, 44, 18, 0.14, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Perspective-foreshortened back-floating cat (head upper-left, tummy up, arms & legs splayed!)
+      ctx.save();
+      ctx.scale(1.18, 0.86);
+      ctx.rotate(rot);
+
+      const outline = "#261f1a";
+
+      // 1. Splayed back-floating starfish body + outstretched arms & stubby legs
+      //    (warm brown-grey tabby back edges + soft creamy-white floating belly!)
+      const traceBody = () => {
+        ctx.beginPath();
+        // Top-right outstretched arm
+        ctx.moveTo(4, -12);
+        ctx.quadraticCurveTo(18, -22, 26, -24);
+        ctx.quadraticCurveTo(30, -24, 28, -19);
+        ctx.quadraticCurveTo(22, -12, 14, -5);
+        // Right side waist -> right back leg
+        ctx.quadraticCurveTo(26, 2, 34, 8);
+        ctx.quadraticCurveTo(38, 12, 32, 16);
+        ctx.quadraticCurveTo(24, 18, 14, 14);
+        // Little split between back legs -> left back leg
+        ctx.quadraticCurveTo(11, 22, 14, 29);
+        ctx.quadraticCurveTo(13, 35, 6, 33);
+        ctx.quadraticCurveTo(-2, 27, -6, 18);
+        // Left outstretched arm hanging down-left
+        ctx.quadraticCurveTo(-14, 24, -22, 29);
+        ctx.quadraticCurveTo(-27, 30, -25, 24);
+        ctx.quadraticCurveTo(-20, 14, -12, 6);
+        // Back up toward left neck/cheek fluff
+        ctx.quadraticCurveTo(-16, -2, -10, -10);
+        ctx.closePath();
+      };
+
+      // Base tabby grey-brown coat fill
+      traceBody();
+      const coatGrad = ctx.createLinearGradient(-22, -20, 32, 30);
+      coatGrad.addColorStop(0, "#7c6e5d");
+      coatGrad.addColorStop(0.55, "#605447");
+      coatGrad.addColorStop(1, "#443c33");
+      ctx.fillStyle = coatGrad;
+      ctx.fill();
+
+      // Clip inside body for her creamy belly, warm golden-tan torbie side patches & tabby arm/leg stripes
+      ctx.save();
+      traceBody();
+      ctx.clip();
+
+      // Soft creamy-white tummy facing the sky (just like the reference!)
+      ctx.fillStyle = "#e6dfd0";
+      ctx.beginPath();
+      ctx.ellipse(6, 6, 18, 13, 0.32, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Warm golden-tan torbie flank patches along the belly edges
+      ctx.fillStyle = "rgba(182, 144, 96, 0.72)";
+      ctx.beginPath();
+      ctx.ellipse(22, 6, 10, 5.5, 0.45, 0, Math.PI * 2);
+      ctx.ellipse(-2, 19, 9, 5, 0.65, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Subtle tabby stripes on outstretched arms & legs
+      ctx.strokeStyle = "rgba(42, 35, 29, 0.68)";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(18, -20); ctx.lineTo(22, -15);
+      ctx.moveTo(-18, 17); ctx.lineTo(-14, 22);
+      ctx.moveTo(24, 9);   ctx.lineTo(22, 15);
+      ctx.moveTo(4, 24);   ctx.lineTo(11, 25);
+      ctx.stroke();
+
+      // Subtle cool water-shadow rim on lower submerged edge of limbs
+      ctx.fillStyle = "rgba(26, 56, 60, 0.28)";
+      ctx.fillRect(-30, 18, 72, 22);
+      ctx.restore();
+
+      // Crisp charming illustrative outline around body
+      traceBody();
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 1.65;
+      ctx.lineJoin = "round";
+      ctx.stroke();
+
+      // 2. Round fluffy head tilted blissfully back (upper-left!)
+      const hx = -11;
+      const hy = -10;
+
+      // Pointed cat ears with soft dusty-pink inner ears
+      const drawEar = (x1, y1, tx, ty, x2, y2) => {
+        ctx.fillStyle = "#6c5f51";
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.quadraticCurveTo((x1 + tx) * 0.5 - 1, (y1 + ty) * 0.5, tx, ty);
+        ctx.quadraticCurveTo((x2 + tx) * 0.5 + 1, (y2 + ty) * 0.5, x2, y2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        ctx.fillStyle = "#c4948c";
+        ctx.beginPath();
+        ctx.moveTo(x1 + (x2 - x1) * 0.25, y1 + (y2 - y1) * 0.25);
+        ctx.lineTo(tx + (x1 + x2 - 2 * tx) * 0.22, ty + (y1 + y2 - 2 * ty) * 0.22);
+        ctx.lineTo(x2 - (x2 - x1) * 0.25, y2 - (y2 - y1) * 0.25);
+        ctx.closePath();
+        ctx.fill();
+      };
+      // Left ear & top ear angled cleanly with tilted head
+      drawEar(hx - 13, hy - 3, hx - 23, hy - 11, hx - 8, hy - 14);
+      drawEar(hx - 6, hy - 14, hx - 6, hy - 28, hx + 6, hy - 14);
+
+      // Rounded fluffy tabby head with little cheek tufts
+      ctx.beginPath();
+      ctx.ellipse(hx, hy, 15.5, 13.5, -0.58, 0, Math.PI * 2);
+      const headGrad = ctx.createRadialGradient(hx - 2, hy - 4, 2, hx, hy, 16);
+      headGrad.addColorStop(0, "#8d7d6a");
+      headGrad.addColorStop(0.6, "#6c5f50");
+      headGrad.addColorStop(1, "#4a4036");
+      ctx.fillStyle = headGrad;
+      ctx.fill();
+
+      // Clip inside head for warm golden-tan forehead patch, creamy lower cheeks & tabby M stripes!
+      ctx.save();
+      ctx.beginPath();
+      ctx.ellipse(hx, hy, 15.5, 13.5, -0.58, 0, Math.PI * 2);
+      ctx.clip();
+
+      // Warm torbie tan forehead patch
+      ctx.fillStyle = "rgba(186, 146, 94, 0.72)";
+      ctx.beginPath();
+      ctx.ellipse(hx - 1, hy - 5, 11, 7.5, -0.58, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Creamy lower cheeks & chin connecting cleanly to tummy
+      ctx.fillStyle = "#e6dfd0";
+      ctx.beginPath();
+      ctx.ellipse(hx + 5, hy + 6, 12, 8.5, -0.58, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Tabby forehead stripes
+      ctx.strokeStyle = "rgba(40, 33, 27, 0.78)";
+      ctx.lineWidth = 1.25;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(hx - 7, hy - 11); ctx.lineTo(hx - 4, hy - 6.5);
+      ctx.moveTo(hx - 3, hy - 13); ctx.lineTo(hx - 1, hy - 8.0);
+      ctx.moveTo(hx + 1, hy - 12); ctx.lineTo(hx + 2, hy - 8.0);
+      ctx.stroke();
+      ctx.restore();
+
+      // Head outline
+      ctx.beginPath();
+      ctx.ellipse(hx, hy, 15.5, 13.5, -0.58, 0, Math.PI * 2);
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      // Blissfully shut sleepy eyes (tilted with head!)
+      ctx.save();
+      ctx.translate(hx + 1, hy + 1);
+      ctx.rotate(-0.58);
+
+      ctx.strokeStyle = "#221b16";
+      ctx.lineWidth = 1.8;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(-7.2, -1.2);
+      ctx.quadraticCurveTo(-4.5, -3.2, -1.8, -1.2);
+      ctx.moveTo(1.8, -1.2);
+      ctx.quadraticCurveTo(4.5, -3.2, 7.2, -1.2);
+      ctx.stroke();
+
+      // Adorable little rosy-pink nose & tiny content ":3" cat mouth!
+      ctx.fillStyle = "#dfa092";
+      ctx.beginPath();
+      ctx.moveTo(-1.8, 1.4);
+      ctx.lineTo(1.8, 1.4);
+      ctx.lineTo(0, 3.3);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = "#2b221c";
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(0, 3.2);
+      ctx.quadraticCurveTo(-1.6, 5.2, -3.2, 4.2);
+      ctx.moveTo(0, 3.2);
+      ctx.quadraticCurveTo(1.6, 5.2, 3.2, 4.2);
+      ctx.stroke();
+
+      ctx.restore();
+
+      ctx.restore(); // end foreshortened body
+      ctx.restore();
     }
   }
 
@@ -1991,9 +2260,11 @@
       //   (heroScrollX = 0 always!) by p = 0.22 — completely gone BEFORE
       //   horizontal pan begins at p = 0.23!
       // -------------------------------------------------------------------
-      const attachOffset = 0.66;
+      // Generous vertical overlap (0.58 vh) so the entire feathered bottom 41% of the
+      // reflection photo sits cleanly over the 2D river water with zero seam or brightness jump!
+      const attachOffset = 0.58;
       const extraVert = this.ayungScene.vertTravel / this.ayungScene.worldViewH; // 0.36
-      const totalVert = attachOffset + extraVert; // 1.02
+      const totalVert = attachOffset + extraVert; // 0.94
 
       const vRaw = clamp(p / 0.29, 0, 1);
       const vEased =

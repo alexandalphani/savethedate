@@ -1700,14 +1700,14 @@
         ctx.bezierCurveTo(1440, Y0 + 700, 2240, Y0 + 848, 3040, Y0 + 918);
       });
 
-      // Soft top pond blend (keeps outer edges dark #10120d matching photo bottom while letting center current glow through!)
-      const entryGrad = ctx.createLinearGradient(0, 0, 0, Y0 + 170);
-      entryGrad.addColorStop(0, "rgba(16, 18, 13, 0.92)");
-      entryGrad.addColorStop(0.45, "rgba(16, 18, 13, 0.68)");
-      entryGrad.addColorStop(0.80, "rgba(18, 36, 36, 0.22)");
-      entryGrad.addColorStop(1, "rgba(18, 36, 36, 0)");
+      // Soft top pond-to-river blend (matches the photo's dark pond #10120d smoothly into dark teal #13282a!)
+      const entryGrad = ctx.createLinearGradient(0, 0, 0, Y0 + 180);
+      entryGrad.addColorStop(0, "rgba(16, 18, 13, 0.94)");
+      entryGrad.addColorStop(0.42, "rgba(16, 24, 22, 0.72)");
+      entryGrad.addColorStop(0.78, "rgba(19, 40, 42, 0.24)");
+      entryGrad.addColorStop(1, "rgba(19, 40, 42, 0)");
       ctx.fillStyle = entryGrad;
-      ctx.fillRect(450, -20, 720, Y0 + 200);
+      ctx.fillRect(450, -20, 720, Y0 + 210);
 
       // Ultra-smooth 14-step feathered midstream current glow (ZERO banding!)
       drawSoftRiverBand(
