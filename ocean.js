@@ -898,7 +898,9 @@
         },
         {
           // 3. Moved 25% further toward the Bali shore along the bottom riverbank
-          lines: ["find ur swimsuits!"],
+          lines: isCompact
+            ? ["bring lots of", "sunscreen..."]
+            : ["bring lots of sunscreen..."],
           worldX: 3030,
           worldY: Y0 + 932,
           factor: 1.08,
